@@ -7,7 +7,7 @@ Create a full-stack Cloudflare Workers application with Hono, Vite, and React. A
 ```bash
 pnpm create y3-stack my-app
 # or
-bun create y3-stack my-app
+bunx create-y3-stack my-app
 ```
 
 The CLI detects the package manager that launched it. Generated projects use the selected tool for installation, workspace scripts, development, and deployment.
