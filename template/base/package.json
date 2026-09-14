@@ -1,0 +1,18 @@
+{
+  "name": "{{APP_NAME}}",
+  "private": true,
+  "type": "module",
+  "workspaces": ["apps/*", "packages/*"],
+  "scripts": {
+    "dev": "node scripts/task.mjs dev",
+    "build": "node scripts/task.mjs build",
+    "preview": "node scripts/task.mjs preview",
+    "typecheck": "node scripts/task.mjs typecheck",
+    "test": "node scripts/task.mjs test",
+    "deploy": "node scripts/deploy.mjs",
+    "postinstall": "node scripts/task.mjs setup"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}

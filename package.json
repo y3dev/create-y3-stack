@@ -1,0 +1,33 @@
+{
+  "name": "create-y3-stack",
+  "version": "0.1.0",
+  "description": "Create a full-stack Cloudflare Workers app with Hono, React, Drizzle and Better Auth",
+  "type": "module",
+  "bin": {
+    "create-y3-stack": "src/index.js"
+  },
+  "files": [
+    "src",
+    "template"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "check": "node --check src/index.js && node --test test/*.test.js",
+    "pack:check": "npm pack --dry-run"
+  },
+  "keywords": [
+    "cloudflare-workers",
+    "hono",
+    "react",
+    "drizzle",
+    "better-auth"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "dependencies": {
+    "@clack/prompts": "^0.11.0",
+    "picocolors": "^1.1.1"
+  }
+}

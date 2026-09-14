@@ -1,0 +1,4 @@
+{
+  "packageManager": "{{PACKAGE_MANAGER}}",
+  "features": {{FEATURES_JSON}}
+}
