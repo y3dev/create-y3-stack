@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import { randomBytes } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { cp, mkdir, readdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,6 +10,15 @@ import * as p from "@clack/prompts";
 import pc from "picocolors";
 
 const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+
+export function isEntrypoint(entry = process.argv[1], modulePath = fileURLToPath(import.meta.url)) {
+  if (!entry) return false;
+  try {
+    return realpathSync(entry) === realpathSync(modulePath);
+  } catch {
+    return resolve(entry) === resolve(modulePath);
+  }
+}
 
 export function parseArgs(argv) {
   const options = { install: true, yes: false };
@@ -200,7 +209,7 @@ async function main() {
   p.outro(pc.green(`Y3 is ready at ${destination}`));
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isEntrypoint()) {
   main().catch((error) => {
     p.cancel(error instanceof Error ? error.message : String(error));
     process.exitCode = 1;

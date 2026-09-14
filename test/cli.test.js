@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, readdir } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { detectPackageManager, normalizeFeatures, parseArgs, scaffold, validateName } from "../src/index.js";
+import { detectPackageManager, isEntrypoint, normalizeFeatures, parseArgs, scaffold, validateName } from "../src/index.js";
 
 test("detects pnpm and Bun from the user agent", () => {
   assert.equal(detectPackageManager("pnpm/10.0.0 npm/? node/v22"), "pnpm");
@@ -30,6 +30,14 @@ test("parses non-interactive options", () => {
 test("validates package names", () => {
   assert.equal(validateName("my-app"), undefined);
   assert.match(validateName("My App"), /lowercase/);
+});
+
+test("recognizes the CLI when launched through a symlink", async () => {
+  const root = await mkdtemp(join(tmpdir(), "y3-bin-"));
+  const modulePath = join(process.cwd(), "src/index.js");
+  const binPath = join(root, "create-y3-stack");
+  await symlink(modulePath, binPath);
+  assert.equal(isEntrypoint(binPath, modulePath), true);
 });
 
 test("generates only the selected features", async () => {
