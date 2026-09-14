@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -6,6 +7,20 @@ import { dirname, resolve } from "node:path";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const config = JSON.parse(await readFile(resolve(root, "y3.config.json"), "utf8"));
 const task = process.argv[2];
+const postgresEnvPath = resolve(root, "packages/db/.env");
+
+if (config.database === "postgres" && existsSync(postgresEnvPath)) {
+  process.loadEnvFile(postgresEnvPath);
+  if (process.env.DATABASE_URL && !process.env.CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE) {
+    process.env.CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE = process.env.DATABASE_URL;
+  }
+}
+
+function requirePostgresUrl() {
+  if (config.database === "postgres" && !process.env.DATABASE_URL) {
+    throw new Error("Set DATABASE_URL in packages/db/.env before using PostgreSQL.");
+  }
+}
 
 function runIn(workspace, script) {
   const command = config.packageManager;
@@ -20,7 +35,12 @@ function runIn(workspace, script) {
 }
 
 if (task === "dev") {
-  if (config.features.includes("drizzle")) await runIn("apps/web", "db:migrate:local");
+  if (config.database === "postgres") {
+    requirePostgresUrl();
+    await runIn("packages/db", "db:migrate");
+  } else if (config.features.includes("drizzle")) {
+    await runIn("apps/web", "db:migrate:local");
+  }
   await runIn("apps/web", "dev");
 } else if (["build", "preview"].includes(task)) {
   await runIn("apps/web", task);
@@ -34,6 +54,9 @@ if (task === "dev") {
   await runIn("apps/api", "test");
 } else if (task === "db:generate") {
   await runIn("packages/db", "db:generate");
+} else if (task === "db:migrate") {
+  requirePostgresUrl();
+  await runIn("packages/db", "db:migrate");
 } else if (["db:migrate:local", "db:migrate:remote"].includes(task)) {
   await runIn("apps/web", task);
 } else if (task === "cf-typegen") {

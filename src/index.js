@@ -32,6 +32,8 @@ export function parseArgs(argv) {
     else if (arg === "--package-manager") options.packageManager = argv[++index];
     else if (arg.startsWith("--features=")) options.features = arg.slice("--features=".length);
     else if (arg === "--features") options.features = argv[++index];
+    else if (arg.startsWith("--database=")) options.database = arg.slice("--database=".length);
+    else if (arg === "--database") options.database = argv[++index];
     else throw new Error(`Unknown option: ${arg}`);
   }
   return options;
@@ -52,6 +54,16 @@ export function normalizeFeatures(value) {
   const result = new Set(requested);
   if (result.has("auth")) result.add("drizzle");
   return ["drizzle", "auth"].filter((feature) => result.has(feature));
+}
+
+export function normalizeDatabase(value, features) {
+  if (!features.includes("drizzle")) {
+    if (value !== undefined) throw new Error("--database can only be used when Drizzle ORM is enabled.");
+    return undefined;
+  }
+  const database = value === "sqlite" ? "d1" : value ?? "d1";
+  if (!["d1", "postgres"].includes(database)) throw new Error("Database must be d1 or postgres.");
+  return database;
 }
 
 export function validateName(name) {
@@ -95,7 +107,8 @@ async function run(command, args, cwd) {
   });
 }
 
-export async function scaffold({ name, packageManager, features, install = true, cwd = process.cwd() }) {
+export async function scaffold({ name, packageManager, features, database, install = true, cwd = process.cwd() }) {
+  database = normalizeDatabase(database, features);
   const destination = resolve(cwd, name);
   if (!(await directoryIsEmpty(destination))) throw new Error(`The directory ${destination} is not empty.`);
   await mkdir(destination, { recursive: true });
@@ -103,6 +116,8 @@ export async function scaffold({ name, packageManager, features, install = true,
   await cp(join(packageRoot, "template/base"), destination, { recursive: true });
   if (features.includes("drizzle")) await cp(join(packageRoot, "template/drizzle"), destination, { recursive: true, force: true });
   if (features.includes("auth")) await cp(join(packageRoot, "template/auth"), destination, { recursive: true, force: true });
+  if (database === "postgres") await cp(join(packageRoot, "template/postgres"), destination, { recursive: true, force: true });
+  if (database === "postgres" && features.includes("auth")) await cp(join(packageRoot, "template/postgres-auth"), destination, { recursive: true, force: true });
 
   const runPrefix = packageManager === "bun" ? "bun run" : "pnpm";
   await replacePlaceholders(destination, {
@@ -110,9 +125,14 @@ export async function scaffold({ name, packageManager, features, install = true,
     PACKAGE_MANAGER: packageManager,
     RUN: runPrefix,
     FEATURES_JSON: JSON.stringify(features),
+    DATABASE_LABEL: database === "postgres" ? "PostgreSQL" : "Cloudflare D1",
+    DATABASE_DETAIL: database === "postgres" ? "Drizzle + PostgreSQL" : "Drizzle + D1",
+    DATABASE_READY: database === "postgres" ? "PostgreSQL is ready. Add your first query." : "D1 is ready. Add your first query.",
   });
   await restoreDotfiles(destination);
-  await writeFile(join(destination, "y3.config.json"), `${JSON.stringify({ packageManager, features }, null, 2)}\n`);
+  const y3Config = { packageManager, features };
+  if (database) y3Config.database = database;
+  await writeFile(join(destination, "y3.config.json"), `${JSON.stringify(y3Config, null, 2)}\n`);
 
   const apiPackagePath = join(destination, "apps/api/package.json");
   const webPackagePath = join(destination, "apps/web/package.json");
@@ -123,10 +143,16 @@ export async function scaffold({ name, packageManager, features, install = true,
   if (features.includes("drizzle")) {
     apiPackage.dependencies[`@${name}/db`] = "workspace:*";
     rootPackage.scripts["db:generate"] = "node scripts/task.mjs db:generate";
-    rootPackage.scripts["db:migrate:local"] = "node scripts/task.mjs db:migrate:local";
-    rootPackage.scripts["db:migrate:remote"] = "node scripts/task.mjs db:migrate:remote";
-    webPackage.scripts["db:migrate:local"] = `wrangler d1 migrations apply ${name}-db --local`;
-    webPackage.scripts["db:migrate:remote"] = `wrangler d1 migrations apply ${name}-db --remote`;
+    if (database === "postgres") {
+      apiPackage.dependencies.pg = "^8.16.3";
+      apiPackage.devDependencies["@types/pg"] = "^8.15.5";
+      rootPackage.scripts["db:migrate"] = "node scripts/task.mjs db:migrate";
+    } else {
+      rootPackage.scripts["db:migrate:local"] = "node scripts/task.mjs db:migrate:local";
+      rootPackage.scripts["db:migrate:remote"] = "node scripts/task.mjs db:migrate:remote";
+      webPackage.scripts["db:migrate:local"] = `wrangler d1 migrations apply ${name}-db --local`;
+      webPackage.scripts["db:migrate:remote"] = `wrangler d1 migrations apply ${name}-db --remote`;
+    }
   }
   if (features.includes("auth")) {
     apiPackage.dependencies[`@${name}/auth`] = "workspace:*";
@@ -142,7 +168,10 @@ export async function scaffold({ name, packageManager, features, install = true,
     const authDocs = features.includes("auth")
       ? "\n## Authentication\n\nA local `BETTER_AUTH_SECRET` was generated in `apps/web/.dev.vars`. The first deployment creates a separate production secret through Wrangler. The starter includes sign-up, sign-in, sign-out, session handling, and a protected `/api/me` endpoint.\n"
       : "";
-    await writeFile(readmePath, `${await readFile(readmePath, "utf8")}\n## Database\n\nD1 migrations live in \`packages/db/migrations\`. Use \`${runPrefix} db:generate\` after changing the Drizzle schema. Local migrations run automatically before development; use \`${runPrefix} db:migrate:remote\` to apply them manually in production.\n${authDocs}`);
+    const databaseDocs = database === "postgres"
+      ? `PostgreSQL is connected to the Worker through Cloudflare Hyperdrive. Copy \`packages/db/.env.example\` to \`packages/db/.env\` and set the direct \`DATABASE_URL\` used by Drizzle Kit and local development. Create a Hyperdrive configuration in Cloudflare, then replace \`<YOUR_HYPERDRIVE_ID>\` in \`apps/web/wrangler.jsonc\`.\n\nUse \`${runPrefix} db:generate\` after changing the schema and \`${runPrefix} db:migrate\` to apply migrations. Development and deployment run migrations automatically. Never commit the database URL.\n`
+      : `D1 migrations live in \`packages/db/migrations\`. Use \`${runPrefix} db:generate\` after changing the Drizzle schema. Local migrations run automatically before development; use \`${runPrefix} db:migrate:remote\` to apply them manually in production.\n`;
+    await writeFile(readmePath, `${await readFile(readmePath, "utf8")}\n## Database\n\n${databaseDocs}${authDocs}`);
   }
 
   if (features.includes("auth")) {
@@ -154,7 +183,7 @@ export async function scaffold({ name, packageManager, features, install = true,
 }
 
 function showHelp() {
-  console.log(`create-y3-stack [name] [options]\n\n  --features=none|drizzle|drizzle,auth\n  --package-manager=pnpm|bun\n  --no-install\n  -y, --yes\n  -h, --help`);
+  console.log(`create-y3-stack [name] [options]\n\n  --features=none|drizzle|drizzle,auth\n  --database=d1|postgres\n  --package-manager=pnpm|bun\n  --no-install\n  -y, --yes\n  -h, --help`);
 }
 
 async function main() {
@@ -192,7 +221,7 @@ async function main() {
       initialValues: ["drizzle", "auth"],
       required: false,
       options: [
-        { value: "drizzle", label: "Drizzle ORM", hint: "D1 and migrations" },
+        { value: "drizzle", label: "Drizzle ORM", hint: "database and migrations" },
         { value: "auth", label: "Better Auth", hint: "includes Drizzle ORM" },
       ],
     });
@@ -200,9 +229,22 @@ async function main() {
     features = normalizeFeatures(features.join(","));
   }
 
+  let database = normalizeDatabase(options.database, features);
+  if (features.includes("drizzle") && options.database === undefined && !options.yes) {
+    database = await p.select({
+      message: "Which database do you want to use?",
+      initialValue: "d1",
+      options: [
+        { value: "d1", label: "SQLite (Cloudflare D1)", hint: "serverless and managed by Cloudflare" },
+        { value: "postgres", label: "PostgreSQL", hint: "connected through Cloudflare Hyperdrive" },
+      ],
+    });
+    if (p.isCancel(database)) return p.cancel("Project creation cancelled.");
+  }
+
   const spinner = p.spinner();
   spinner.start("Creating your project");
-  const destination = await scaffold({ name, packageManager, features, install: options.install });
+  const destination = await scaffold({ name, packageManager, features, database, install: options.install });
   spinner.stop("Project created");
   const command = packageManager === "bun" ? "bun run" : "pnpm";
   p.note(`cd ${name}\n${command} dev\n\nDeploy when you are ready:\n${command} deploy`, "Next steps");

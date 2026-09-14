@@ -18,7 +18,7 @@ export function App() {
         <TraceStep icon={<Cloud />} title="Browser" detail="Vite + React" />
         <TraceStep icon={<span className="y-mark">Y</span>} title="Worker" detail="Hono API" active />
         <TraceStep icon={<ShieldCheck />} title="Identity" detail="Better Auth" />
-        <TraceStep icon={<Database />} title="Database" detail="Drizzle + D1" />
+        <TraceStep icon={<Database />} title="Database" detail="{{DATABASE_DETAIL}}" />
       </aside>
     </main>
   );

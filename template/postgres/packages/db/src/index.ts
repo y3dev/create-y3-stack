@@ -1,0 +1,10 @@
+import { drizzle } from "drizzle-orm/node-postgres";
+import type { Client } from "pg";
+import * as schema from "./schema";
+
+export function createDb(client: Client) {
+  return drizzle(client, { schema });
+}
+
+export type AppDatabase = ReturnType<typeof createDb>;
+export { schema };

@@ -6,4 +6,5 @@ export function createDb(binding: D1Database) {
   return drizzle(binding, { schema });
 }
 
+export type AppDatabase = ReturnType<typeof createDb>;
 export { schema };

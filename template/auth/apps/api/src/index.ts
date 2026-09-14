@@ -6,7 +6,7 @@ import { Hono } from "hono";
 const app = new Hono<{ Bindings: Env }>().basePath("/api");
 
 function authForRequest(c: { env: Env; req: { url: string } }) {
-  return createAuth(c.env.DB, c.env.BETTER_AUTH_SECRET, new URL(c.req.url).origin);
+  return createAuth(createDb(c.env.DB), c.env.BETTER_AUTH_SECRET, new URL(c.req.url).origin);
 }
 
 const routes = app

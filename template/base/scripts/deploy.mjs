@@ -46,24 +46,34 @@ if (authStatus.code !== 0) {
 }
 
 if (config.features.includes("drizzle")) {
-  console.log("\nY3 · preparing the D1 database\n");
-  const databaseName = `${JSON.parse(await readFile(resolve(root, "package.json"), "utf8")).name}-db`;
-  const listed = await wrangler(["d1", "list", "--json"], { capture: true });
-  const databases = JSON.parse(listed.output);
-  let database = databases.find((item) => item.name === databaseName);
-  if (!database) {
-    await wrangler(["d1", "create", databaseName, "--binding", "DB", "--update-config"]);
+  if (config.database === "postgres") {
     const workerConfig = JSON.parse(await readFile(resolve(web, "wrangler.jsonc"), "utf8"));
-    database = workerConfig.d1_databases[0];
-  }
-  const databaseId = database.uuid ?? database.id ?? database.database_id;
-  if (!databaseId) throw new Error("Wrangler did not return a D1 database ID.");
+    const hyperdriveId = workerConfig.hyperdrive?.[0]?.id;
+    if (!hyperdriveId || hyperdriveId.startsWith("<")) {
+      throw new Error("Create a Cloudflare Hyperdrive configuration and replace <YOUR_HYPERDRIVE_ID> in apps/web/wrangler.jsonc before deploying.");
+    }
+    console.log("\nY3 · migrating PostgreSQL\n");
+    await runRoot("db:migrate");
+  } else {
+    console.log("\nY3 · preparing the D1 database\n");
+    const databaseName = `${JSON.parse(await readFile(resolve(root, "package.json"), "utf8")).name}-db`;
+    const listed = await wrangler(["d1", "list", "--json"], { capture: true });
+    const databases = JSON.parse(listed.output);
+    let database = databases.find((item) => item.name === databaseName);
+    if (!database) {
+      await wrangler(["d1", "create", databaseName, "--binding", "DB", "--update-config"]);
+      const workerConfig = JSON.parse(await readFile(resolve(web, "wrangler.jsonc"), "utf8"));
+      database = workerConfig.d1_databases[0];
+    }
+    const databaseId = database.uuid ?? database.id ?? database.database_id;
+    if (!databaseId) throw new Error("Wrangler did not return a D1 database ID.");
 
-  const wranglerPath = resolve(web, "wrangler.jsonc");
-  const workerConfig = JSON.parse(await readFile(wranglerPath, "utf8"));
-  workerConfig.d1_databases[0].database_id = databaseId;
-  await writeFile(wranglerPath, `${JSON.stringify(workerConfig, null, 2)}\n`);
-  await runInWeb("db:migrate:remote");
+    const wranglerPath = resolve(web, "wrangler.jsonc");
+    const workerConfig = JSON.parse(await readFile(wranglerPath, "utf8"));
+    workerConfig.d1_databases[0].database_id = databaseId;
+    await writeFile(wranglerPath, `${JSON.stringify(workerConfig, null, 2)}\n`);
+    await runInWeb("db:migrate:remote");
+  }
 }
 
 if (config.features.includes("auth")) {
