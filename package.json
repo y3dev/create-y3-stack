@@ -1,6 +1,6 @@
 {
   "name": "create-y3-stack",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "Create a full-stack Cloudflare Workers app with Hono, React, Drizzle and Better Auth",
   "type": "module",
   "bin": {
