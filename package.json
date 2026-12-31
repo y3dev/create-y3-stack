@@ -8,12 +8,12 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/yvesmariano/create-y3-stack.git"
+    "url": "git+https://github.com/y3dev/create-y3-stack.git"
   },
   "bugs": {
-    "url": "https://github.com/yvesmariano/create-y3-stack/issues"
+    "url": "https://github.com/y3dev/create-y3-stack/issues"
   },
-  "homepage": "https://github.com/yvesmariano/create-y3-stack#readme",
+  "homepage": "https://github.com/y3dev/create-y3-stack#readme",
   "files": [
     "src",
     "template"
