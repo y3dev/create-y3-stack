@@ -144,8 +144,8 @@ export async function scaffold({ name, packageManager, features, database, insta
     apiPackage.dependencies[`@${name}/db`] = "workspace:*";
     rootPackage.scripts["db:generate"] = "node scripts/task.mjs db:generate";
     if (database === "postgres") {
-      apiPackage.dependencies.pg = "^8.16.3";
-      apiPackage.devDependencies["@types/pg"] = "^8.15.5";
+      apiPackage.dependencies.pg = "^8.23.1";
+      apiPackage.devDependencies["@types/pg"] = "^8.23.1";
       rootPackage.scripts["db:migrate"] = "node scripts/task.mjs db:migrate";
     } else {
       rootPackage.scripts["db:migrate:local"] = "node scripts/task.mjs db:migrate:local";
@@ -156,7 +156,7 @@ export async function scaffold({ name, packageManager, features, database, insta
   }
   if (features.includes("auth")) {
     apiPackage.dependencies[`@${name}/auth`] = "workspace:*";
-    webPackage.dependencies["better-auth"] = "^1.3.0";
+    webPackage.dependencies["better-auth"] = "^1.7.32";
     webPackage.scripts["secret:put"] = "wrangler secret put BETTER_AUTH_SECRET";
   }
   await writeFile(apiPackagePath, `${JSON.stringify(apiPackage, null, 2)}\n`);
